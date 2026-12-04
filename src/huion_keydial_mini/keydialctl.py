@@ -11,7 +11,7 @@ import yaml
 
 from .config import Config
 from .uinput_handler import UInputHandler
-from .keybind_manager import send_command, KeybindAction, EventType
+from .keybind_manager import send_command, KeybindAction, EventType, is_scroll_action
 
 
 logger = logging.getLogger(__name__)
@@ -42,16 +42,18 @@ def cli(ctx, config: Optional[str]):
 @click.option('--sticky', is_flag=True, default=False, help='Make this a sticky key binding that holds until released')
 @click.pass_context
 def bind(ctx, action_id: str, key_data: str, sticky: bool):
-    """Bind a keyboard action to a button, button combination, or dial event.
+    """Bind a keyboard or scroll action to a button, button combination, or dial event.
 
     ACTION_ID: Action identifier - individual buttons (BUTTON_1-18),
                button combos (BUTTON_1+BUTTON_2), or dial actions (DIAL_CW, DIAL_CCW, DIAL_CLICK)
-    KEY_DATA: Key data (e.g., "KEY_F1", "KEY_CTRL+KEY_C")
+    KEY_DATA: Key data (e.g., "KEY_F1", "KEY_CTRL+KEY_C") or scroll action
+              ("SCROLL_UP", "SCROLL_DOWN", "SCROLL_LEFT", "SCROLL_RIGHT")
 
     Examples:
       keydialctl bind BUTTON_1 KEY_F1                    # Individual button
       keydialctl bind BUTTON_1+BUTTON_2 KEY_CTRL+KEY_C  # Button combination
       keydialctl bind DIAL_CW KEY_VOLUMEUP               # Dial action
+      keydialctl bind DIAL_CW SCROLL_UP                  # Dial scrolls the mouse wheel
       keydialctl bind --sticky BUTTON_1 KEY_F1          # Sticky key binding
 
     Note: You can also configure actions in the config file using the new format.
@@ -102,13 +104,22 @@ def bind(ctx, action_id: str, key_data: str, sticky: bool):
             click.echo(f"Button combinations: BUTTON_1+BUTTON_2, etc.")
             sys.exit(1)
 
-        # Parse key data
+        # Parse key data and detect scroll actions
         keys = [k.strip() for k in key_data.split('+')]
+        if len(keys) == 1 and is_scroll_action(key_data):
+            action_type = 'scroll'
+            scroll_name = key_data.strip().upper()
+            description = f"{normalized_action_id} -> {scroll_name}"
+            keys = [scroll_name]
+        else:
+            action_type = 'keyboard'
+            description = f"{normalized_action_id} -> {key_data}" + (" (sticky)" if sticky else "")
+
         action = {
-            'type': 'keyboard',
+            'type': action_type,
             'keys': keys,
             'sticky': sticky,
-            'description': f"{normalized_action_id} -> {key_data}" + (" (sticky)" if sticky else "")
+            'description': description
         }
 
         command = {
@@ -250,7 +261,7 @@ def list_bindings(ctx):
                     action_type = action_data['type']
                     sticky_text = " (sticky)" if action_data.get('sticky', False) else ""
 
-                    if action_type == 'keyboard':
+                    if action_type in ('keyboard', 'scroll'):
                         keys = '+'.join(action_data['keys']) if action_data['keys'] else 'none'
                         click.echo(f"  {action_id}: {keys}{sticky_text}")
                     else:
@@ -265,7 +276,7 @@ def list_bindings(ctx):
                     action_type = action_data['type']
                     sticky_text = " (sticky)" if action_data.get('sticky', False) else ""
 
-                    if action_type == 'keyboard':
+                    if action_type in ('keyboard', 'scroll'):
                         keys = '+'.join(action_data['keys']) if action_data['keys'] else 'none'
                         click.echo(f"  {action_id}: {keys}{sticky_text}")
                     else:
@@ -280,7 +291,7 @@ def list_bindings(ctx):
                     action_type = action_data['type']
                     sticky_text = " (sticky)" if action_data.get('sticky', False) else ""
 
-                    if action_type == 'keyboard':
+                    if action_type in ('keyboard', 'scroll'):
                         keys = '+'.join(action_data['keys']) if action_data['keys'] else 'none'
                         click.echo(f"  {action_id}: {keys}{sticky_text}")
                     else:

@@ -20,6 +20,22 @@ logger = logging.getLogger(__name__)
 class EventType(Enum):
     """Types of events that can be bound."""
     KEYBOARD = "keyboard"
+    SCROLL = "scroll"
+
+
+# Scroll action names understood by the driver.
+# These emit real mouse wheel events (EV_REL REL_WHEEL / REL_HWHEEL) instead of key presses.
+SCROLL_ACTIONS = [
+    'SCROLL_UP',    # Vertical scroll up (REL_WHEEL +1)
+    'SCROLL_DOWN',  # Vertical scroll down (REL_WHEEL -1)
+    'SCROLL_LEFT',  # Horizontal scroll left (REL_HWHEEL -1)
+    'SCROLL_RIGHT', # Horizontal scroll right (REL_HWHEEL +1)
+]
+
+
+def is_scroll_action(value: str) -> bool:
+    """Check whether a configured binding value is a scroll action."""
+    return isinstance(value, str) and value.strip().upper() in SCROLL_ACTIONS
 
 
 @dataclass
@@ -95,27 +111,41 @@ class KeybindManager:
         # Load dial settings
         dial_settings = self.config.dial_settings
         if dial_settings.get('DIAL_CW'):
-            self.keybind_map['DIAL_CW'] = KeybindAction(
-                type=EventType.KEYBOARD,
-                keys=[dial_settings['DIAL_CW']],
-                description="Dial clockwise -> " + dial_settings['DIAL_CW']
+            self.keybind_map['DIAL_CW'] = self._make_dial_action(
+                'DIAL_CW', dial_settings['DIAL_CW'], "Dial clockwise"
             )
 
         if dial_settings.get('DIAL_CCW'):
-            self.keybind_map['DIAL_CCW'] = KeybindAction(
-                type=EventType.KEYBOARD,
-                keys=[dial_settings['DIAL_CCW']],
-                description="Dial counterclockwise -> " + dial_settings['DIAL_CCW']
+            self.keybind_map['DIAL_CCW'] = self._make_dial_action(
+                'DIAL_CCW', dial_settings['DIAL_CCW'], "Dial counterclockwise"
             )
 
         if dial_settings.get('DIAL_CLICK'):
-            self.keybind_map['DIAL_CLICK'] = KeybindAction(
-                type=EventType.KEYBOARD,
-                keys=[dial_settings['DIAL_CLICK']],
-                description="Dial click -> " + dial_settings['DIAL_CLICK']
+            self.keybind_map['DIAL_CLICK'] = self._make_dial_action(
+                'DIAL_CLICK', dial_settings['DIAL_CLICK'], "Dial click"
             )
 
         logger.info(f"Loaded {len(self.keybind_map)} initial keybindings")
+
+    def _make_dial_action(self, action_id: str, value: str, description_prefix: str) -> KeybindAction:
+        """Create a KeybindAction from a dial settings value.
+
+        Values matching a scroll action name (SCROLL_UP, SCROLL_DOWN,
+        SCROLL_LEFT, SCROLL_RIGHT) produce scroll actions; anything else is
+        treated as a keyboard key or key combination.
+        """
+        if is_scroll_action(value):
+            scroll_name = value.strip().upper()
+            return KeybindAction(
+                type=EventType.SCROLL,
+                keys=[scroll_name],
+                description=f"{description_prefix} -> {scroll_name}"
+            )
+        return KeybindAction(
+            type=EventType.KEYBOARD,
+            keys=[value],
+            description=f"{description_prefix} -> {value}"
+        )
 
     def _validate_and_normalize_action_id(self, action_id: str) -> Optional[str]:
         """Validate and normalize an action ID from config file."""

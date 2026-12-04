@@ -153,13 +153,17 @@ This project uses GitHub Actions for continuous integration and release manageme
    keydialctl list-keys
 
    # Bind button 1 to F1 key
-   keydialctl bind BUTTON_1 keyboard KEY_F1
+   keydialctl bind BUTTON_1 KEY_F1
 
    # Bind dial clockwise to volume up
-   keydialctl bind DIAL_CW keyboard KEY_VOLUMEUP
+   keydialctl bind DIAL_CW KEY_VOLUMEUP
+
+   # Bind dial to mouse scroll (real wheel events, not arrow keys)
+   keydialctl bind DIAL_CW SCROLL_UP
+   keydialctl bind DIAL_CCW SCROLL_DOWN
 
    # Sticky bind button 1 to F1 key
-   keydialctl bind --sticky BUTTON_1 keyboard KEY_F1
+   keydialctl bind --sticky BUTTON_1 KEY_F1
 
    # Remove a binding
    keydialctl unbind BUTTON_1
@@ -181,6 +185,13 @@ This project uses GitHub Actions for continuous integration and release manageme
 - **Mouse buttons**: `BTN_LEFT`, `BTN_RIGHT`, `BTN_MIDDLE`, `BTN_SIDE`, `BTN_EXTRA`, `BTN_FORWARD`, `BTN_BACK`
 - **Mouse movement**: X/Y relative movement support
 - **Mouse scroll**: Vertical and horizontal scroll wheel support
+
+**Scroll Actions:**
+- Bind buttons or the dial to real mouse wheel events (not emulated arrow keys)
+- Available scroll actions: `SCROLL_UP`, `SCROLL_DOWN`, `SCROLL_LEFT`, `SCROLL_RIGHT`
+- Configure in `dial_settings` (e.g. `DIAL_CW: "SCROLL_UP"`) or at runtime with `keydialctl bind DIAL_CW SCROLL_UP`
+- Ideal for browsers, editors, and DAW timelines where arrow-key scrolling behaves differently from the wheel
+- Each dial rotation step emits one wheel tick; `sensitivity` scales how many ticks a rotation produces
 
 **Combo Actions:**
 - Mixed keyboard/mouse actions (future enhancement)
@@ -227,10 +238,15 @@ device_address: null  # Auto-discover if not set
 key_mappings: {}
 
 # Dial settings
+# Bind to KEY_* names for keyboard events, or SCROLL_* for mouse wheel events:
+#   SCROLL_UP, SCROLL_DOWN      -> vertical wheel (REL_WHEEL)
+#   SCROLL_LEFT, SCROLL_RIGHT   -> horizontal wheel (REL_HWHEEL)
 dial_settings:
   DIAL_CW: "KEY_VOLUMEUP"      # Send volume up when dial is turned clockwise
   DIAL_CCW: "KEY_VOLUMEDOWN"   # Send volume down when dial is turned counterclockwise
   DIAL_CLICK: "KEY_MUTE"        # Send mute when dial is clicked
+  # DIAL_CW: "SCROLL_UP"        # ... or make the dial scroll the page up
+  # DIAL_CCW: "SCROLL_DOWN"     # ... and scroll the page down
   sensitivity: 1.0             # Dial sensitivity (1.0 = normal, 2.0 = double, 0.5 = half)
 
 # UInput device settings

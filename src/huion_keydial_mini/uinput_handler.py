@@ -9,10 +9,19 @@ import time
 
 from .config import Config
 from .hid_parser import InputEvent, EventType
-from .keybind_manager import KeybindManager, KeybindAction, EventType as BindEventType
+from .keybind_manager import KeybindManager, KeybindAction, EventType as BindEventType, is_scroll_action
 
 
 logger = logging.getLogger(__name__)
+
+
+# Map scroll action names to (evdev relative axis, direction)
+SCROLL_AXIS_MAP = {
+    'SCROLL_UP': (ecodes.REL_WHEEL, 1),
+    'SCROLL_DOWN': (ecodes.REL_WHEEL, -1),
+    'SCROLL_LEFT': (ecodes.REL_HWHEEL, -1),
+    'SCROLL_RIGHT': (ecodes.REL_HWHEEL, 1),
+}
 
 
 class UInputHandler:
@@ -292,6 +301,8 @@ class UInputHandler:
             # Execute the action based on its type
             if action.type == BindEventType.KEYBOARD:
                 await self._send_keyboard_action(action, event)
+            elif action.type == BindEventType.SCROLL:
+                await self._send_scroll_action(action, event)
             else:
                 logger.warning(f"Unknown action type: {action.type}")
 
@@ -342,6 +353,39 @@ class UInputHandler:
 
         except Exception as e:
             logger.error(f"Error sending keyboard action: {e}")
+
+    async def _send_scroll_action(self, action: KeybindAction, event: InputEvent):
+        """Send a mouse scroll action (EV_REL wheel events).
+
+        Dial rotation arrives as press/release event pairs; only the press
+        tick emits a scroll step so each rotation step scrolls exactly once.
+        """
+        if not action.keys:
+            logger.warning("Scroll action has no scroll direction defined")
+            return
+
+        if not self.device:
+            logger.warning("No virtual device available")
+            return
+
+        # Emit on press ticks only; the paired release would double-scroll
+        if event.event_type != EventType.KEY_PRESS:
+            return
+
+        scroll_name = action.keys[0].strip().upper()
+        axis_direction = SCROLL_AXIS_MAP.get(scroll_name)
+        if not axis_direction:
+            logger.warning(f"Unknown scroll action: {scroll_name}")
+            return
+
+        axis, direction = axis_direction
+
+        try:
+            self.device.write(ecodes.EV_REL, axis, direction)
+            self.device.syn()
+            logger.debug(f"Scrolled: {scroll_name}")
+        except Exception as e:
+            logger.error(f"Error sending scroll action: {e}")
 
     def get_supported_keys(self) -> List[str]:
         """Get list of supported key names."""

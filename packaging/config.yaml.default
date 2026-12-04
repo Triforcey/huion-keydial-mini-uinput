@@ -40,10 +40,15 @@ sticky_key_mappings:
   # BUTTON_1: "KEY_LEFTCTRL"
 
 # Dial settings
+# Bind to KEY_* names for keyboard events, or SCROLL_* for mouse wheel events:
+#   SCROLL_UP, SCROLL_DOWN      -> vertical wheel (REL_WHEEL)
+#   SCROLL_LEFT, SCROLL_RIGHT   -> horizontal wheel (REL_HWHEEL)
 dial_settings:
   DIAL_CW: "KEY_VOLUMEUP"      # Send volume up when dial is turned clockwise
   DIAL_CCW: "KEY_VOLUMEDOWN"   # Send volume down when dial is turned counterclockwise
   DIAL_CLICK: "KEY_MUTE"       # Send mute when dial is clicked
+  # DIAL_CW: "SCROLL_UP"       # ... or make the dial scroll the page up
+  # DIAL_CCW: "SCROLL_DOWN"    # ... and scroll the page down
   sensitivity: 1.0             # Dial sensitivity (1.0 = normal, 2.0 = double, 0.5 = half)
 
 # UInput device settings
